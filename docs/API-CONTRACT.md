@@ -31,16 +31,17 @@ Constraints the client library honors:
 | Per-token write rate limit → `429 rate_limited` | Surfaced as a retry-able error class. |
 | `GET /api/v1/automation/capabilities` advertises mounted actions | Modules feature-detect and degrade gracefully (§5). |
 
-Tokens are minted by the panel operator and scoped (`read:*` / `write:users` /
-`delete:users`). The secret is shown once at mint time.
+Tokens are minted by the panel operator and scoped (`read:status` / `read:users` / `read:packages` / `write:users` /
+`write:domains` / `delete:users`).
+The secret is shown once at mint time.
 
 ## 2. Operation matrix
 
 | Billing operation | WHMCS | Blesta | WiseCP | Endpoint | Scope |
 |---|---|---|---|---|---|
 | Test connection | `TestConnection` | row validation | `testConnect()` | `GET /automation/status` | `read:status` |
-| List accounts | `ListAccounts` | — | — | `GET /automation/users` | `read:users` |
-| Create account | `CreateAccount` | `addService` | `create()` | `POST /automation/users` | `write:users` |
+| Find account (fallback lookup) | service lookup | service lookup | service lookup | `GET /automation/users` | `read:users` |
+| Create account | `CreateAccount` | `addService` | `create()` | `POST /automation/users` | `write:users` + `write:domains` (the order's domain is sent) |
 | Suspend | `SuspendAccount` | `suspendService` | `suspend()` | `POST /automation/users/:id/disable` | `write:users` |
 | Unsuspend | `UnsuspendAccount` | `unsuspendService` | `unsuspend()` | `POST /automation/users/:id/enable` | `write:users` |
 | Terminate | `TerminateAccount` | `cancelService` | `terminate()` | `DELETE /automation/users/:id` | `delete:users` |
@@ -48,7 +49,7 @@ Tokens are minted by the panel operator and scoped (`read:*` / `write:users` /
 | Change package | `ChangePackage` | `changeServicePackage` | `apply_updowngrade()` | `PUT /automation/users/:id/package` | `write:users` |
 | Panel SSO | `ServiceSingleSignOn` | client tab action | `use_clientArea_SingleSignOn()` | `POST /automation/users/:id/login-token` | `write:users` |
 | Usage (disk/bw) | `UsageUpdate` | usage display | `getDisk()` / `getBandwidth()` | `GET /automation/users/:id/usage` | `read:users` |
-| Package list | `ConfigOptions` | `getPackageFields` | product mapping | `GET /automation/packages` | `read:users` |
+| Package list | `ConfigOptions` | `getPackageFields` | `getPlans()` | `GET /automation/packages` | `read:packages` |
 
 ## 3. Envelopes & error taxonomy
 

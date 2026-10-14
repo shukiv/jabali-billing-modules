@@ -8,8 +8,10 @@ Automation API (HMAC-signed; no admin password stored in Blesta).
 1. Copy this directory to your Blesta installation as
    `components/modules/jabali/` (the folder name must be exactly `jabali`).
 2. In Jabali Panel, mint an automation token
-   (**Admin → Automation → Mint Token**) with scopes:
-   - `read:status`, `read:users`, `write:users` (baseline)
+   (**Server API Access** → **Create token**) with scopes:
+   - `read:status`, `read:users`, `read:packages`, `write:users`,
+     `write:domains` (baseline; create fails with `scope_denied` without
+     `write:domains`, because the order's domain is created with the account)
    - `delete:users` (needed for cancellation)
 3. In Blesta: **Settings → Company → Modules → Available**, install
    *Jabali Panel*.

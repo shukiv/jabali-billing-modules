@@ -51,7 +51,10 @@ sig = hex(HMAC_SHA256(secret, METHOD || "\n" || PATH || "\n" || ts || "\n" || he
 
 `PATH` includes the query string; retries re-sign with a fresh timestamp
 (the panel replay-blocks reused signatures). Tokens are minted by the panel
-operator and scoped (`read:*` / `write:users` / `delete:users`).
+operator and scoped: `read:status`, `read:users`, `read:packages`,
+`write:users`, `write:domains` (the modules send the order's domain on
+create) and `delete:users` (terminate). See the
+[operator runbook](docs/OPERATOR-RUNBOOK.md#scopes).
 
 ## Install (per module)
 

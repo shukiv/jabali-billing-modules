@@ -5,11 +5,13 @@ How to connect a billing system to a Jabali Panel host. Replace
 
 ## 1. Mint an automation token
 
-In the panel: **Admin → Automation → Mint Token**, or via the CLI:
+In the panel: **Server API Access** (`/jabali-admin/automation`) → **Create token**,
+or via the CLI:
 
 ```
 jabali automation-token mint <name> --scope read:status --scope read:users \
-  --scope write:users --scope delete:users
+  --scope read:packages --scope write:users --scope write:domains \
+  --scope delete:users
 ```
 
 The **secret is shown once** — store it in the billing system's server
@@ -22,12 +24,22 @@ source IP where supported, and keep the kill-switch (revoke) handy.
 | Scope | Grants |
 |---|---|
 | `read:status` | Connection test |
-| `read:users` | List accounts, read usage, list packages |
+| `read:users` | Find accounts, read usage |
+| `read:packages` | Package dropdown in product settings |
 | `write:users` | Create, suspend/unsuspend, change password, change package, mint SSO link |
+| `write:domains` | Create the order's domain together with the account |
 | `delete:users` | Terminate (destructive; separate from `write:*` by design) |
+| `assert:domain_ownership` | Optional: the new account's domain is verified at once instead of waiting for DNS proof. Not included in `write:*`; grant it only to a billing system you trust. |
 
 Grant only what the modules you use need. Suspend/unsuspend + test work with
 `read:status` + `write:users`.
+
+**`write:domains` is required for orders with a domain.** All three modules
+send the order's domain when they create the account; without the scope the
+panel answers `403 scope_denied` ("creating a domain requires the
+write:domains scope"). The connection test does not catch this: it checks
+that the token works, not every scope. Without `read:packages` the package
+dropdown stays empty; paste the package ULID into the override field.
 
 ## 2. Install the module
 
@@ -85,7 +97,9 @@ message; the module keeps working for the actions it can perform.
 | 401, "check NTP" | Client/panel clock skew > ~5 min. Sync NTP on both. |
 | 401, "replay detected" | An identical signed request was retried too fast; the client re-signs on retry. Persistent = check for duplicate cron runs. |
 | `429 rate_limited` | Per-token write rate limit hit; back off / stagger. |
+| `scope_denied` on create: "creating a domain requires the write:domains scope" | Token lacks `write:domains`; re-mint with the full scope list (§1). |
 | `scope_denied` | Token missing the scope for that action; re-mint with the scope. |
+| Package dropdown empty | Token lacks `read:packages`; add it or use the package-ID override. |
 | "panel does not support X yet" | Panel is older than that endpoint; upgrade the panel. |
 | SSO link opens to login | Panel version predates the one-click redemption; upgrade the panel. |
 

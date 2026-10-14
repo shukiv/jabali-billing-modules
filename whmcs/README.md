@@ -8,8 +8,10 @@ Automation API (HMAC-signed; no admin password stored in WHMCS).
 1. Copy this directory to your WHMCS installation as
    `modules/servers/jabali/` (the folder name must be exactly `jabali`).
 2. In Jabali Panel, mint an automation token:
-   **Admin → Automation → Mint Token** with scopes:
-   - `read:status`, `read:users`, `write:users` (baseline)
+   **Server API Access** (`/jabali-admin/automation`) → **Create token** with scopes:
+   - `read:status`, `read:users`, `read:packages`, `write:users`,
+     `write:domains` (baseline; create fails with `scope_denied` without
+     `write:domains`, because the order's domain is created with the account)
    - `delete:users` (needed for Terminate)
    Copy the token **ID** and **secret** — the secret is shown only once.
 3. In WHMCS: **System Settings → Servers → Add New Server**
@@ -48,7 +50,8 @@ feature-detects and returns a clear error otherwise. See
 
 - **Clock skew error** — the automation API allows ±5 minutes between
   WHMCS and the panel. Sync both hosts with NTP.
-- **`scope_denied`** — re-mint the token with the scopes listed above.
+- **`scope_denied`** — re-mint the token with the scopes listed above
+  (`write:domains` is the one most often missing).
 - **TLS errors** — the panel must serve a browser-trusted certificate on
   `:8443` (Jabali issues one via Let's Encrypt; see panel docs). The
   module intentionally has no "ignore certificate" switch.

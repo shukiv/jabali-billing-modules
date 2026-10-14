@@ -9,8 +9,10 @@ Automation API (HMAC-signed; no admin password stored in WiseCP).
    `coremio/modules/Servers/Jabali/` (folder name must be exactly
    `Jabali`; the main class file is `Jabali.php`).
 2. In Jabali Panel, mint an automation token
-   (**Admin → Automation → Mint Token**) with scopes:
-   - `read:status`, `read:users`, `write:users` (baseline)
+   (**Server API Access** → **Create token**) with scopes:
+   - `read:status`, `read:users`, `read:packages`, `write:users`,
+     `write:domains` (baseline; create fails with `scope_denied` without
+     `write:domains`, because the order's domain is created with the account)
    - `delete:users` (needed for termination)
 3. In WiseCP admin: **Services → Hosting Management → Servers → Add
    Server**:
