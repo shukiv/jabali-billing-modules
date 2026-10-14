@@ -380,7 +380,7 @@ function jabali_UsageUpdate(array $params)
  */
 function jabali_ClientArea(array $params)
 {
-    $panelUrl = 'https://' . ($params['serverhostname'] ?: $params['serverip']) . ':' . jabali_port($params) . '/jabali-panel';
+    $panelUrl = JabaliApiClient::panelUrl($params['serverhostname'] ?: $params['serverip'], jabali_port($params));
     return [
         'tabOverviewReplacementTemplate' => 'templates/overview.tpl',
         'templateVariables' => [

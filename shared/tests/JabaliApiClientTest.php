@@ -125,6 +125,15 @@ final class JabaliApiClientTest extends TestCase
         $this->assertSame([], JabaliApiClient::normalizeCapabilities(['ok' => true]));
     }
 
+    public function testPanelUrlUsesApiPortExceptThe443ApiListener(): void
+    {
+        $this->assertSame('https://panel.example.com:8443/jabali-panel', JabaliApiClient::panelUrl('panel.example.com', 8443));
+        $this->assertSame('https://panel.example.com:8443/jabali-panel', JabaliApiClient::panelUrl('panel.example.com', '443'));
+        $this->assertSame('https://panel.example.com:8443/jabali-panel', JabaliApiClient::panelUrl('panel.example.com', null));
+        $this->assertSame('https://panel.example.com:8443/jabali-panel', JabaliApiClient::panelUrl('panel.example.com', ''));
+        $this->assertSame('https://panel.example.com:9443/jabali-panel', JabaliApiClient::panelUrl('panel.example.com', 9443));
+    }
+
     public function testExceptionTaxonomy(): void
     {
         $e = new JabaliApiException('m', 429, 'rate_limited', true);

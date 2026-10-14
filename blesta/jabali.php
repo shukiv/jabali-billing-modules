@@ -770,6 +770,7 @@ class Jabali extends Module
         Loader::loadHelpers($this, ['Form', 'Html']);
 
         $this->view->set('module_row', $row);
+        $this->view->set('panel_url', $this->panelUrlFor($row));
         $this->view->set('package', $package);
         $this->view->set('service', $service);
         $this->view->set('service_fields', $this->serviceFieldsToObject($service->fields));
@@ -795,6 +796,7 @@ class Jabali extends Module
         Loader::loadHelpers($this, ['Form', 'Html']);
 
         $this->view->set('module_row', $row);
+        $this->view->set('panel_url', $this->panelUrlFor($row));
         $this->view->set('package', $package);
         $this->view->set('service', $service);
         $this->view->set('service_fields', $this->serviceFieldsToObject($service->fields));
@@ -864,9 +866,7 @@ class Jabali extends Module
             }
         }
 
-        $panel_url = $row
-            ? 'https://' . $row->meta->host_name . ':' . ($row->meta->port ?? '8443') . '/jabali-panel'
-            : '';
+        $panel_url = $this->panelUrlFor($row);
 
         $this->view->set('service_fields', $service_fields);
         $this->view->set('service_id', $service->id);
@@ -881,6 +881,20 @@ class Jabali extends Module
     // -----------------------------------------------------------------
     // Internal helpers
     // -----------------------------------------------------------------
+
+    /**
+     * Browser URL of the panel UI for a module row ('' when there is no row).
+     *
+     * @param stdClass|null $module_row
+     * @return string
+     */
+    private function panelUrlFor($module_row)
+    {
+        if (!$module_row || empty($module_row->meta->host_name)) {
+            return '';
+        }
+        return JabaliApiClient::panelUrl($module_row->meta->host_name, $module_row->meta->port ?? null);
+    }
 
     /**
      * Builds the shared API client for a module row.

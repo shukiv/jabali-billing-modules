@@ -236,6 +236,27 @@ class JabaliApiClient
         return $names;
     }
 
+    /**
+     * Browser URL of the panel UI for a server whose API the module reaches
+     * on $apiPort.
+     *
+     * The panel's optional :443 listener ("Also serve the API on port 443")
+     * serves only the signed /api/v1/automation/ routes; the panel UI stays
+     * on :8443. So a server configured with port 443 still links to :8443.
+     *
+     * @param string          $host    panel hostname (no scheme, no port)
+     * @param int|string|null $apiPort port configured in the billing system
+     * @return string e.g. https://panel.example.com:8443/jabali-panel
+     */
+    public static function panelUrl($host, $apiPort = null)
+    {
+        $port = (int)$apiPort;
+        if ($port <= 0 || $port === 443) {
+            $port = 8443;
+        }
+        return 'https://' . $host . ':' . $port . '/jabali-panel';
+    }
+
     // ------------------------------------------------------------------
     // Domain helpers — thin wrappers over the endpoints in
     // docs/API-CONTRACT.md §2/§3. PROPOSED endpoints degrade with a clear

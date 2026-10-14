@@ -638,10 +638,10 @@ class Jabali_Module extends ServerModule
     private function panelUrl()
     {
         $host = $this->server_info['name'] ?? ($this->server_info['ip'] ?? '');
-        $port = isset($this->server_info['port']) && (int)$this->server_info['port'] > 0
-            ? (int)$this->server_info['port']
-            : 8443;
-        return 'https://' . $host . ':' . $port . '/jabali-panel';
+        if (!class_exists('JabaliApiClient')) {
+            include __DIR__ . DS . 'lib' . DS . 'JabaliApiClient.php';
+        }
+        return JabaliApiClient::panelUrl($host, $this->server_info['port'] ?? null);
     }
 
     /** @return string */
