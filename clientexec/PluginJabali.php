@@ -38,8 +38,8 @@ class PluginJabali extends ServerPlugin
         return [
             'Name' => [
                 'type' => 'hidden',
-                'description' => 'Used by CE to show plugin',
-                'value' => 'Jabali Panel',
+                'description' => 'Used by CE to show plugin - must match the class name suffix',
+                'value' => 'Jabali',
             ],
             'Description' => [
                 'type' => 'hidden',
@@ -306,7 +306,8 @@ class PluginJabali extends ServerPlugin
         if (strpos($url, 'https://') !== 0) {
             throw new CE_Exception('Jabali Panel did not return a login link.');
         }
-        return ['fa' => 'fa fa-user fa-fw', 'link' => $url, 'text' => $linkText, 'form' => ''];
+        // 'link' is what the cPanel plugin returns, 'rawlink' what the sample does.
+        return ['fa' => 'fa fa-user fa-fw', 'link' => $url, 'rawlink' => $url, 'text' => $linkText, 'form' => ''];
     }
 
     public function dopanellogin($args)

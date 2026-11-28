@@ -12,7 +12,7 @@ Needs PHP 7.4 or later.
 2. In Jabali Panel, mint an automation token (**Server API Access** →
    **Create token**) with the scopes `read:status`, `read:users`,
    `read:packages`, `write:users`, `write:domains` and `delete:users`.
-3. In ClientExec, add a server that uses the **Jabali Panel** plugin:
+3. In ClientExec, add a server that uses the **Jabali** plugin:
    - Hostname: the panel hostname (e.g. `panel.example.com`)
    - Token ID / Token Secret: from step 2
    - Port: `8443`, or `443` when the panel admin turned on **Server API
@@ -57,4 +57,6 @@ Run against a live Jabali Panel with stand-ins for ClientExec's classes
 without a stored id, malformed stored id), suspend, unsuspend, password,
 package change, login links, an admin-entered id, and delete.
 It has not yet been run inside a ClientExec install. It follows ClientExec's
-sample server plugin.
+sample and cPanel server plugins. Not yet checked in ClientExec itself: that
+admins can edit **Server Acct Properties** and clients cannot see or change
+it.
