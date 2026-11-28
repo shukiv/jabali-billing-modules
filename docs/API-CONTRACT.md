@@ -40,7 +40,7 @@ The secret is shown once at mint time.
 | Billing operation | WHMCS | Blesta | WiseCP | FOSSBilling | ClientExec | Endpoint | Scope |
 |---|---|---|---|---|---|---|---|
 | Test connection | `TestConnection` | row validation | `testConnect()` | `testConnection()` | `testConnection()` | `GET /automation/status` | `read:status` |
-| Find account (fallback lookup) | service lookup | service lookup | service lookup | username + email (§4) | username + email when no id is stored (§4) | `GET /automation/users` | `read:users` |
+| Find account (fallback lookup) | service lookup | service lookup | service lookup | username + email (§4) | none: stored id only (§4) | `GET /automation/users` | `read:users` |
 | Create account | `CreateAccount` | `addService` | `create()` | `createAccount()` | `create()` | `POST /automation/users` | `write:users` + `write:domains` (the order's domain is sent) |
 | Suspend | `SuspendAccount` | `suspendService` | `suspend()` | `suspendAccount()` | `suspend()` | `POST /automation/users/:id/disable` | `write:users` |
 | Unsuspend | `UnsuspendAccount` | `unsuspendService` | `unsuspend()` | `unsuspendAccount()` | `unsuspend()` | `POST /automation/users/:id/enable` | `write:users` |
@@ -90,8 +90,7 @@ Identity mapping storage:
 - Blesta: service fields `jabali_user_id`, `jabali_username`, `jabali_domain`.
 - WiseCP: `creation_info` array persisted on the order.
 - ClientExec: ULID in the package's `Server Acct Properties` field, stored at
-  creation. A package without one is matched by username only while the
-  account's email equals the client's email, and the ULID is then stored.
+  creation or entered by an admin. Nothing else picks the account.
 - FOSSBilling: nothing. A server manager cannot store data on the order, so
   the account is found by username (`GET /users?username=`), and the module
   acts on it only while the account's email equals the client's email. A

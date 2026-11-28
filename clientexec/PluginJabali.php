@@ -260,11 +260,23 @@ class PluginJabali extends ServerPlugin
 
     public function getAvailableActions($userPackage)
     {
-        $args = $this->buildParams($userPackage);
         try {
-            $row = $this->api($args)->findUserById($this->userId($args));
+            $id = $this->storedId($userPackage);
+            if ($id === '') {
+                return ['Create'];
+            }
+            $args = $this->buildParams($userPackage);
+            $api = $this->api($args);
+            // The username filter is exact and unpaged; the id must match.
+            $row = $api->findUser((string)($args['package']['username'] ?? ''));
+            if ($row === null || (string)($row['id'] ?? '') !== $id) {
+                $row = $api->findUserById($id);
+            }
         } catch (Exception $e) {
             return ['Create'];
+        }
+        if ($row === null) {
+            return ['Delete', 'Suspend', 'UnSuspend'];
         }
         return ['Delete', empty($row['suspended']) ? 'Suspend' : 'UnSuspend'];
     }
@@ -304,34 +316,18 @@ class PluginJabali extends ServerPlugin
     }
 
     /**
-     * The panel account for this package: the ULID stored at creation. A
-     * package without one (created before this plugin, or by hand) is
-     * matched by username, only while the account's email is the client's,
-     * and the ULID is then stored.
+     * The panel account for this package: the id stored when the plugin
+     * created it, or one an admin put in the field by hand. Nothing else
+     * (username, email) ever picks the account: those are reachable by the
+     * customer.
      */
     private function userId(array $args): string
     {
-        $userPackage = new UserPackage($args['package']['id']);
-        $stored = $this->storedId($userPackage);
-        if ($stored !== '') {
-            return $stored;
+        $id = $this->storedId(new UserPackage($args['package']['id']));
+        if ($id === '') {
+            throw new CE_Exception('This package has no Jabali account id. The plugin stores it when it creates the account; for an account made another way, an admin puts its id in the package\'s "' . self::ID_FIELD . '" field.');
         }
-
-        $username = (string)($args['package']['username'] ?? '');
-        $row = $username !== '' ? $this->api($args)->findUser($username) : null;
-        if ($row === null || strcasecmp((string)($row['username'] ?? ''), $username) !== 0
-            || !preg_match(self::ULID_RE, (string)($row['id'] ?? ''))) {
-            throw new CE_Exception('Jabali Panel has no account with the username "' . $username . '".');
-        }
-        if (!empty($row['is_admin'])) {
-            throw new CE_Exception('The Jabali account "' . $username . '" is an administrator; the billing plugin does not manage it.');
-        }
-        $email = trim((string)($args['customer']['email'] ?? ''));
-        if ($email === '' || strcasecmp(trim((string)($row['email'] ?? '')), $email) !== 0) {
-            throw new CE_Exception('The Jabali account "' . $username . '" has a different email than this client, so the plugin will not change it. Fix the email, or put the account id in the package\'s "' . self::ID_FIELD . '" field.');
-        }
-        $userPackage->setCustomField(self::ID_FIELD, (string)$row['id']);
-        return (string)$row['id'];
+        return $id;
     }
 
     private function storedId(UserPackage $userPackage): string

@@ -26,13 +26,12 @@ Needs PHP 7.4 or later.
 ## How accounts are found
 
 When the plugin creates an account it stores the account's id in the
-package's **Server Acct Properties** field, and every later action uses that
-id.
+package's **Server Acct Properties** field, and every later action uses only
+that id. The plugin never picks an account by username or email.
 
-A package without a stored id (for example one set up by hand) is matched by
-its username, and only while the panel account's email is the client's
-email. The id is then stored. If the email differs, the plugin stops with a
-message: fix the email, or put the account id in **Server Acct Properties**.
+For a package whose account was made another way, an admin puts the panel
+account's id in **Server Acct Properties**. Until then the plugin refuses to
+act on that package.
 
 A package only ever creates a new panel account: a username that already
 exists on the panel is refused. Signup usernames are cleaned into the
@@ -54,8 +53,8 @@ letter, up to 32 characters).
 ## Tested
 
 Run against a live Jabali Panel with stand-ins for ClientExec's classes
-(29 checks): create, the refusals (second create, taken username, other
-email, unknown username, malformed stored id), suspend, unsuspend,
-password, package change, login links, the username fallback, and delete.
+(32 checks): create, the refusals (second create, taken username, package
+without a stored id, malformed stored id), suspend, unsuspend, password,
+package change, login links, an admin-entered id, and delete.
 It has not yet been run inside a ClientExec install. It follows ClientExec's
 sample server plugin.
