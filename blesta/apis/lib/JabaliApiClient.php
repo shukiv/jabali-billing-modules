@@ -29,7 +29,7 @@ if (!class_exists('JabaliApiException', false)) {
 
 class JabaliApiClient
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
 
     /** Automation API prefix, joined to the panel base URL. */
     public const API_PREFIX = '/api/v1/automation';
@@ -293,6 +293,15 @@ class JabaliApiClient
         if ($needle === '') {
             return null;
         }
+        // The unfiltered list stops at 200 rows, so ask for the username
+        // exactly first. A panel without the filter returns the list, which
+        // the exact match below still handles.
+        $resp = $this->get(self::API_PREFIX . '/users', ['username' => $needle]);
+        foreach ((isset($resp['data']) && is_array($resp['data']) ? $resp['data'] : []) as $row) {
+            if (strtolower((string)($row['username'] ?? '')) === $needle) {
+                return $row;
+            }
+        }
         $emailMatches = [];
         foreach ($this->listUsers() as $row) {
             if (strtolower((string)($row['username'] ?? '')) === $needle) {
@@ -414,6 +423,56 @@ class JabaliApiClient
     {
         $resp = $this->get(self::API_PREFIX . '/packages');
         return isset($resp['data']) && is_array($resp['data']) ? $resp['data'] : [];
+    }
+
+    /**
+     * Resolve a package given by id or by name (case-insensitive) to its id,
+     * for billing systems whose product names the plan rather than holding
+     * the panel's id. Without the read:packages scope the value is returned
+     * as given, and the panel checks it on use.
+     *
+     * @return string package id
+     * @throws JabaliApiException not_found / conflict when no or several
+     *                            packages carry that name
+     */
+    public function resolvePackageId($idOrName)
+    {
+        $want = trim((string)$idOrName);
+        if ($want === '') {
+            throw new JabaliApiException('No Jabali package is set for this product', 0, 'not_found');
+        }
+        try {
+            $packages = $this->listPackages();
+        } catch (JabaliApiException $e) {
+            if ($e->getHttpStatus() === 404 || $e->getErrorCode() === 'scope_denied') {
+                return $want;
+            }
+            throw $e;
+        }
+        $byName = [];
+        foreach ($packages as $pkg) {
+            $id = (string)($pkg['id'] ?? '');
+            if ($id !== '' && $id === $want) {
+                return $id;
+            }
+            if ($id !== '' && strcasecmp((string)($pkg['name'] ?? ''), $want) === 0) {
+                $byName[] = $id;
+            }
+        }
+        if (count($byName) === 1) {
+            return $byName[0];
+        }
+        if (count($byName) > 1) {
+            throw new JabaliApiException('Several Jabali packages are named "' . $want . '"; use the package id instead', 0, 'conflict');
+        }
+        $names = array_map(static function ($p) {
+            return (string)($p['name'] ?? '');
+        }, $packages);
+        throw new JabaliApiException(
+            'No Jabali package has the id or name "' . $want . '". Packages on the panel: ' . implode(', ', $names),
+            0,
+            'not_found'
+        );
     }
 
     // ------------------------------------------------------------------
