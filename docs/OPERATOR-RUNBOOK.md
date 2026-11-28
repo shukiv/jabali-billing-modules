@@ -51,6 +51,7 @@ Copy the module folder into your billing system's module directory:
 | Blesta | `components/modules/jabali/` |
 | WiseCP | `coremio/modules/Servers/Jabali/` |
 | FOSSBilling | `library/Server/Manager/` (`Jabali.php` and the `Jabali/` folder) |
+| ClientExec | `plugins/server/jabali/` (`PluginJabali.php` and `lib/`) |
 
 Set files owner-readable by the web user; keep the directory layout intact
 (the module loads its bundled client from `lib/`, or from `Jabali/` for FOSSBilling).
@@ -80,6 +81,8 @@ Packages admin):
 - WiseCP: set the `package_id` config option on the product.
 - FOSSBilling: name the hosting plan like the package, or give the plan the
   custom value `jabali_package` (package name or id).
+- ClientExec: set the product's **Package Name on Server** to the package's
+  name or id.
 
 The package id is applied at account creation and on upgrade/downgrade.
 

@@ -1,6 +1,6 @@
 # Jabali Panel — Automation API contract
 
-What the WHMCS / Blesta / WiseCP / FOSSBilling modules in this repository call on a Jabali
+What the WHMCS / Blesta / WiseCP / FOSSBilling / ClientExec modules in this repository call on a Jabali
 Panel host, and how the wire protocol works. This is the single source of
 truth for the shared client (`shared/src/JabaliApiClient.php`).
 
@@ -37,19 +37,19 @@ The secret is shown once at mint time.
 
 ## 2. Operation matrix
 
-| Billing operation | WHMCS | Blesta | WiseCP | FOSSBilling | Endpoint | Scope |
-|---|---|---|---|---|---|---|
-| Test connection | `TestConnection` | row validation | `testConnect()` | `testConnection()` | `GET /automation/status` | `read:status` |
-| Find account (fallback lookup) | service lookup | service lookup | service lookup | username + email (§4) | `GET /automation/users` | `read:users` |
-| Create account | `CreateAccount` | `addService` | `create()` | `createAccount()` | `POST /automation/users` | `write:users` + `write:domains` (the order's domain is sent) |
-| Suspend | `SuspendAccount` | `suspendService` | `suspend()` | `suspendAccount()` | `POST /automation/users/:id/disable` | `write:users` |
-| Unsuspend | `UnsuspendAccount` | `unsuspendService` | `unsuspend()` | `unsuspendAccount()` | `POST /automation/users/:id/enable` | `write:users` |
-| Terminate | `TerminateAccount` | `cancelService` | `terminate()` | `cancelAccount()` | `DELETE /automation/users/:id` | `delete:users` |
-| Change password | `ChangePassword` | client action | `change_password()` | `changeAccountPassword()` | `POST /automation/users/:id/password` | `write:users` |
-| Change package | `ChangePackage` | `changeServicePackage` | `apply_updowngrade()` | `changeAccountPackage()` | `PUT /automation/users/:id/package` | `write:users` |
-| Panel SSO | `ServiceSingleSignOn` | client tab action | `use_clientArea_SingleSignOn()` | `getLoginUrl($account)` | `POST /automation/users/:id/login-token` | `write:users` |
-| Usage (disk/bw) | `UsageUpdate` | usage display | `getDisk()` / `getBandwidth()` | — | `GET /automation/users/:id/usage` | `read:users` |
-| Package list | `ConfigOptions` | `getPackageFields` | `getPlans()` | plan name → package (`resolvePackageId`) | `GET /automation/packages` | `read:packages` |
+| Billing operation | WHMCS | Blesta | WiseCP | FOSSBilling | ClientExec | Endpoint | Scope |
+|---|---|---|---|---|---|---|---|
+| Test connection | `TestConnection` | row validation | `testConnect()` | `testConnection()` | `testConnection()` | `GET /automation/status` | `read:status` |
+| Find account (fallback lookup) | service lookup | service lookup | service lookup | username + email (§4) | username + email when no id is stored (§4) | `GET /automation/users` | `read:users` |
+| Create account | `CreateAccount` | `addService` | `create()` | `createAccount()` | `create()` | `POST /automation/users` | `write:users` + `write:domains` (the order's domain is sent) |
+| Suspend | `SuspendAccount` | `suspendService` | `suspend()` | `suspendAccount()` | `suspend()` | `POST /automation/users/:id/disable` | `write:users` |
+| Unsuspend | `UnsuspendAccount` | `unsuspendService` | `unsuspend()` | `unsuspendAccount()` | `unsuspend()` | `POST /automation/users/:id/enable` | `write:users` |
+| Terminate | `TerminateAccount` | `cancelService` | `terminate()` | `cancelAccount()` | `delete()` | `DELETE /automation/users/:id` | `delete:users` |
+| Change password | `ChangePassword` | client action | `change_password()` | `changeAccountPassword()` | `update()` password | `POST /automation/users/:id/password` | `write:users` |
+| Change package | `ChangePackage` | `changeServicePackage` | `apply_updowngrade()` | `changeAccountPackage()` | `update()` package | `PUT /automation/users/:id/package` | `write:users` |
+| Panel SSO | `ServiceSingleSignOn` | client tab action | `use_clientArea_SingleSignOn()` | `getLoginUrl($account)` | `getDirectLink()` | `POST /automation/users/:id/login-token` | `write:users` |
+| Usage (disk/bw) | `UsageUpdate` | usage display | `getDisk()` / `getBandwidth()` | — | — | `GET /automation/users/:id/usage` | `read:users` |
+| Package list | `ConfigOptions` | `getPackageFields` | `getPlans()` | plan name → package (`resolvePackageId`) | Package Name on Server → package (`resolvePackageId`) | `GET /automation/packages` | `read:packages` |
 
 ## 3. Envelopes & error taxonomy
 
@@ -89,6 +89,9 @@ Identity mapping storage:
 - WHMCS: `username` on the service + ULID in a module custom field.
 - Blesta: service fields `jabali_user_id`, `jabali_username`, `jabali_domain`.
 - WiseCP: `creation_info` array persisted on the order.
+- ClientExec: ULID in the package's `Server Acct Properties` field, stored at
+  creation. A package without one is matched by username only while the
+  account's email equals the client's email, and the ULID is then stored.
 - FOSSBilling: nothing. A server manager cannot store data on the order, so
   the account is found by username (`GET /users?username=`), and the module
   acts on it only while the account's email equals the client's email. A
