@@ -38,9 +38,13 @@ password, package and cancel for that order stop with a message saying so,
 and the client's login button opens the panel login page. This keeps an old order from ever touching another
 customer's account that later took the same username.
 
-Usernames are generated from the order's domain in the panel's format
-(lowercase, starting with a letter). A username typed on the order form must
-follow the same format.
+An order only ever creates a new panel account: a username that already
+exists on the panel is refused. Usernames are generated from the order's
+domain in the panel's format (lowercase, starting with a letter) with a
+random tail. A username typed on the order form must follow the same format.
+
+Cancel accounts through FOSSBilling, not by deleting them in the panel: an
+order whose account was deleted elsewhere still holds its username.
 
 ## What each action does
 
@@ -60,6 +64,6 @@ The admin's control-panel link opens the panel login page.
 
 Live-tested against a Jabali Panel with FOSSBilling's own `Server_*`
 classes from 0.8.9 and from `main`: create, suspend, unsuspend, password,
-package by name and by `jabali_package`, single sign-on, the email and
-username refusals, and cancel. Not yet run inside a complete FOSSBilling
+package by name and by `jabali_package`, single sign-on, the refusals
+(taken username, other email, unknown username), and cancel. Not yet run inside a complete FOSSBilling
 install.

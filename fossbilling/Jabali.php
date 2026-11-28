@@ -79,7 +79,12 @@ class Server_Manager_Jabali extends Server_Manager
         if (strlen($name) < 3) {
             $name .= substr(str_shuffle('abcdefghijklmnopqrstuvwxyz'), 0, 3);
         }
-        return substr($name, 0, 12) . random_int(10, 99);
+        // A random tail, so a freed username is unlikely to be generated again.
+        $tail = '';
+        for ($i = 0; $i < 4; $i++) {
+            $tail .= 'abcdefghijklmnopqrstuvwxyz0123456789'[random_int(0, 35)];
+        }
+        return substr($name, 0, 12) . $tail;
     }
 
     public function getPasswordLength(): int
@@ -150,6 +155,12 @@ class Server_Manager_Jabali extends Server_Manager
 
         $this->call(function () use ($account, $username, $password, $email) {
             $this->requireCapability('users.create', 'create accounts');
+            // An order only ever gets a new account, never an existing one,
+            // whatever email the client has set.
+            $taken = $this->api()->findUser($username);
+            if ($taken !== null && strcasecmp((string)($taken['username'] ?? ''), $username) === 0) {
+                throw new Server_Exception('The username ":user" is already taken on Jabali Panel.', [':user' => $username]);
+            }
             $packageId = $this->api()->resolvePackageId($this->packageRef($account->getPackage()));
             $resp = $this->api()->createUser($email, $password, $username, $packageId, (string)$account->getDomain());
             if (empty($resp['user_id'])) {
