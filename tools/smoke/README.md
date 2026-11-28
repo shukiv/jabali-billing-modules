@@ -12,7 +12,7 @@ These scripts live-verify the modules against a Jabali Panel.
 | Script | What it does | Scopes | Destructive? |
 |---|---|---|---|
 | `read_smoke.php` | status, capabilities, users, query-string signing, scope-denial, bad-secret 401; optional reversible disable/enable | `read:status read:users` (+`write:users` for the optional arg) | No (optional arg toggles one throwaway user) |
-| `lifecycle_smoke.php` | full account lifecycle: create → exists-retry → 2nd-account → 409 → lookup → password → package → usage (per-user+bulk) → dry-run → delete | `read:* write:users delete:users` | Yes — throwaway user only, self-cleans |
+| `lifecycle_smoke.php` | full account lifecycle: create → retry 409 → 2nd-account → 409 → lookup → password → package → usage (per-user+bulk) → dry-run → delete | `read:* write:users delete:users` | Yes — throwaway user only, self-cleans |
 | `sso_smoke.php` | mint login-token, assert URL is on-host + live, admin refused | `read:* write:users` (+`delete:users` for auto-cleanup) | Yes — throwaway user only |
 
 ## Run

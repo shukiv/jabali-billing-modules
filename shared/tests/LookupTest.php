@@ -26,6 +26,20 @@ final class FakeGetClient extends JabaliApiClient
     }
 }
 
+/**
+ * A client whose POSTs answer with a fixed response.
+ */
+final class FakePostClient extends JabaliApiClient
+{
+    /** @var array */
+    public $response = [];
+
+    public function post($path, ?array $body = null, $idempotent = false)
+    {
+        return $this->response;
+    }
+}
+
 final class LookupTest extends TestCase
 {
     private const USERS = '/api/v1/automation/users';
@@ -120,5 +134,27 @@ final class LookupTest extends TestCase
         $c->responses[self::PACKAGES] = new JabaliApiException('denied', 403, 'scope_denied');
 
         $this->assertSame('Starter', $c->resolvePackageId('Starter'));
+    }
+
+    public function testCreateUserRefusesAnExistingAccount(): void
+    {
+        // An older panel answers a matching username and email with the
+        // existing account; an order must never get it.
+        $c = new FakePostClient('panel.example.com', 'kid', 'secret');
+        $c->response = ['ok' => true, 'status' => 'exists', 'user_id' => '01J0000000000000000000000A'];
+        try {
+            $c->createUser('a@example.org', 'longenough1', 'shop1');
+            $this->fail('expected a conflict');
+        } catch (JabaliApiException $e) {
+            $this->assertSame(409, $e->getHttpStatus());
+            $this->assertSame('conflict', $e->getErrorCode());
+        }
+    }
+
+    public function testCreateUserReturnsACreatedAccount(): void
+    {
+        $c = new FakePostClient('panel.example.com', 'kid', 'secret');
+        $c->response = ['ok' => true, 'status' => 'created', 'user_id' => '01J0000000000000000000000A'];
+        $this->assertSame('01J0000000000000000000000A', $c->createUser('a@example.org', 'longenough1', 'shop1')['user_id']);
     }
 }

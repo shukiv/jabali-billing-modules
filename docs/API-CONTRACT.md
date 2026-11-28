@@ -70,9 +70,12 @@ rolls over.
 
 The panel's unique identity is the **username**. Email is deliberately **not**
 unique — one billing client may own several hosting accounts on one email.
-Same email + new username creates a second account; only a username collision
-returns `409 conflict`. Create is idempotent keyed on the (supplied or
-email-derived) username when the email also matches.
+Same email + new username creates a second account. Create only ever makes a
+new account: a taken username (supplied or email-derived), or a domain that
+already exists, is `409 conflict` even when the email matches. Panels before
+the December 2026 release answered `200 status:"exists"` with the existing
+account when the username and email both matched; the shared client turns
+that answer into a `conflict` error, so no module takes an existing account.
 
 Consequences for the modules:
 

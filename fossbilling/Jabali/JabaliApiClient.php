@@ -325,7 +325,10 @@ class JabaliApiClient
         return null;
     }
 
-    /** PROPOSED endpoint. @return array write envelope incl. user_id */
+    /**
+     * @return array write envelope incl. user_id
+     * @throws JabaliApiException conflict when the panel answers with an existing account
+     */
     public function createUser($email, $password, $username = null, $packageId = null, $domain = null)
     {
         $body = ['email' => $email, 'password' => $password];
@@ -338,7 +341,14 @@ class JabaliApiClient
         if ($domain !== null && $domain !== '') {
             $body['domain'] = $domain;
         }
-        return $this->post(self::API_PREFIX . '/users', $body, false);
+        $resp = $this->post(self::API_PREFIX . '/users', $body, false);
+        // Create only ever makes a new account. Older panels answered
+        // 200 status:"exists" with an existing account's id; never pass
+        // that on as if this order had created it.
+        if (($resp['status'] ?? '') === 'exists') {
+            throw new JabaliApiException('The username or email is already taken on the panel.', 409, 'conflict');
+        }
+        return $resp;
     }
 
     /** EXISTS (write:users). Idempotent by target state. @return array */
