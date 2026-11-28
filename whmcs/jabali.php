@@ -29,6 +29,9 @@ require_once __DIR__ . '/lib/JabaliApiClient.php';
 
 use WHMCS\Database\Capsule;
 
+/** Panel user ids are 26-character ULIDs. */
+const JABALI_ULID_RE = '/^[0-9A-Za-z]{26}$/';
+
 /**
  * Module metadata.
  *
@@ -119,16 +122,30 @@ function jabali_CreateAccount(array $params)
             return 'Jabali requires passwords of at least 10 characters — raise the generated password length in WHMCS security settings';
         }
 
+        // The id is the only link to the account, so there must be somewhere
+        // to keep it before an account is made.
+        if (jabali_userIdFieldId($params) === null) {
+            return 'Add an admin-only product custom field named jabali_user_id to this product first; the module keeps the Jabali user ID there';
+        }
+        if (jabali_readStoredUserId($params) !== '') {
+            return 'This service already has a Jabali account (jabali_user_id is set)';
+        }
+
         $packageId = jabali_packageId($params);
         $domain = $params['domain'] ?? '';
 
         $resp = $client->createUser($email, $password, $username, $packageId, $domain);
         $userId = (string)($resp['user_id'] ?? '');
-        if ($userId === '') {
+        if (!preg_match(JABALI_ULID_RE, $userId)) {
             return 'Panel did not return a user_id — check the panel version against docs/API-CONTRACT.md';
         }
 
-        jabali_storeUserId($params, $userId);
+        try {
+            jabali_storeUserId($params, $userId);
+        } catch (Exception $e) {
+            jabali_logCall(__FUNCTION__, $params, ['request' => 'createUser'], $resp);
+            return 'The Jabali account was created (user ID ' . $userId . ') but the ID could not be saved: enter it in jabali_user_id. ' . $e->getMessage();
+        }
         jabali_logCall(__FUNCTION__, $params, ['request' => 'createUser'], $resp);
         return 'success';
     } catch (Exception $e) {
@@ -145,7 +162,7 @@ function jabali_SuspendAccount(array $params)
 {
     try {
         $client = jabali_getClient($params);
-        $resp = $client->disableUser(jabali_userId($params, $client));
+        $resp = $client->disableUser(jabali_userId($params));
         jabali_logCall(__FUNCTION__, $params, [], $resp);
         return 'success';
     } catch (Exception $e) {
@@ -162,7 +179,7 @@ function jabali_UnsuspendAccount(array $params)
 {
     try {
         $client = jabali_getClient($params);
-        $resp = $client->enableUser(jabali_userId($params, $client));
+        $resp = $client->enableUser(jabali_userId($params));
         jabali_logCall(__FUNCTION__, $params, [], $resp);
         return 'success';
     } catch (Exception $e) {
@@ -180,7 +197,7 @@ function jabali_TerminateAccount(array $params)
     try {
         $client = jabali_getClient($params);
         jabali_requireCapability($client, 'users.delete', 'account termination');
-        $resp = $client->deleteUser(jabali_userId($params, $client), true, false);
+        $resp = $client->deleteUser(jabali_userId($params), true, false);
         jabali_logCall(__FUNCTION__, $params, [], $resp);
         return 'success';
     } catch (Exception $e) {
@@ -202,7 +219,7 @@ function jabali_ChangePassword(array $params)
         if (strlen($password) < 10) {
             return 'Jabali requires passwords of at least 10 characters';
         }
-        $resp = $client->setUserPassword(jabali_userId($params, $client), $password);
+        $resp = $client->setUserPassword(jabali_userId($params), $password);
         jabali_logCall(__FUNCTION__, $params, [], $resp);
         return 'success';
     } catch (Exception $e) {
@@ -226,7 +243,7 @@ function jabali_ChangePackage(array $params)
         if ($packageId === null) {
             return 'No Jabali package configured on the target product (Module Settings tab)';
         }
-        $resp = $client->setUserPackage(jabali_userId($params, $client), $packageId);
+        $resp = $client->setUserPackage(jabali_userId($params), $packageId);
         jabali_logCall(__FUNCTION__, $params, [], $resp);
         return 'success';
     } catch (Exception $e) {
@@ -270,7 +287,7 @@ function jabali_ServiceSingleSignOn(array $params)
         $client = jabali_getClient($params);
         jabali_requireCapability($client, 'users.login_token', 'panel single sign-on');
         $clientIp = $_SERVER['REMOTE_ADDR'] ?? null;
-        $resp = $client->mintLoginToken(jabali_userId($params, $client), $clientIp);
+        $resp = $client->mintLoginToken(jabali_userId($params), $clientIp);
         $url = (string)($resp['url'] ?? '');
         if ($url === '') {
             return ['success' => false, 'errorMsg' => 'Panel did not return a login URL'];
@@ -305,7 +322,7 @@ function jabali_AdminServicesTabFields(array $params)
     $fields = [];
     try {
         $client = jabali_getClient($params);
-        $userId = jabali_userId($params, $client);
+        $userId = jabali_userId($params);
         $fields['Jabali User ID'] = htmlspecialchars($userId, ENT_QUOTES);
 
         $row = $client->findUserById($userId);
@@ -342,22 +359,29 @@ function jabali_UsageUpdate(array $params)
 
         $resp = $client->get(JabaliApiClient::API_PREFIX . '/usage');
         $rows = isset($resp['data']) && is_array($resp['data']) ? $resp['data'] : [];
-        $byUsername = [];
+        $byUserId = [];
         foreach ($rows as $row) {
-            if (!empty($row['username'])) {
-                $byUsername[strtolower((string)$row['username'])] = $row;
+            if (!empty($row['user_id'])) {
+                $byUserId[(string)$row['user_id']] = $row;
             }
         }
 
-        $services = Capsule::table('tblhosting')
-            ->where('server', $params['serverid'])
-            ->get(['id', 'username']);
-        foreach ($services as $svc) {
-            $key = strtolower((string)$svc->username);
-            if (!isset($byUsername[$key])) {
+        // Each service's stored Jabali user ID (admin-only field), never its username.
+        $ids = Capsule::table('tblhosting as h')
+            ->join('tblcustomfieldsvalues as v', 'v.relid', '=', 'h.id')
+            ->join('tblcustomfields as f', 'f.id', '=', 'v.fieldid')
+            ->where('h.server', $params['serverid'])
+            ->where('f.type', 'product')
+            ->whereRaw('f.relid = h.packageid')
+            ->where('f.adminonly', '<>', '')
+            ->whereRaw("SUBSTRING_INDEX(f.fieldname, '|', 1) = ?", ['jabali_user_id'])
+            ->get(['h.id', 'v.value']);
+        foreach ($ids as $svc) {
+            $key = trim((string)$svc->value);
+            if (!isset($byUserId[$key])) {
                 continue;
             }
-            $u = $byUsername[$key];
+            $u = $byUserId[$key];
             Capsule::table('tblhosting')->where('id', $svc->id)->update([
                 'diskusage' => (int)($u['disk_used_mb'] ?? 0),
                 'disklimit' => (int)($u['disk_quota_mb'] ?? 0),
@@ -463,93 +487,86 @@ function jabali_serviceUsername(array $params)
 }
 
 /**
- * Resolve the Jabali user ULID for this service: stored custom field first,
- * then panel lookup by username/email.
+ * The Jabali user ULID for this service: only the id kept in the product's
+ * admin-only "jabali_user_id" custom field, stored at CreateAccount or
+ * entered by an admin. Never a username or email lookup.
  *
- * @param array           $params
- * @param JabaliApiClient $client
+ * @param array $params
  * @return string
- * @throws JabaliApiException when no mapping can be resolved
+ * @throws JabaliApiException when the service has no id
  */
-function jabali_userId(array $params, JabaliApiClient $client)
+function jabali_userId(array $params)
 {
     $stored = jabali_readStoredUserId($params);
-    if ($stored !== '') {
-        return $stored;
-    }
-    $row = $client->findUser(jabali_serviceUsername($params));
-    if ($row === null && !empty($params['clientsdetails']['email'])) {
-        $row = $client->findUser($params['clientsdetails']['email']);
-    }
-    if ($row === null || empty($row['id'])) {
+    if ($stored === '') {
         throw new JabaliApiException(
-            'Cannot map this service to a Jabali user: no stored user ID and no panel user matches username "'
-            . jabali_serviceUsername($params) . '". Set the "jabali_user_id" custom field manually.',
+            'This service has no Jabali user ID. The module stores it in the admin-only "jabali_user_id"'
+            . ' custom field when it creates the account; for an account made another way, enter its id there.',
             0,
             'not_found'
         );
     }
-    jabali_storeUserId($params, (string)$row['id']);
-    return (string)$row['id'];
+    return $stored;
 }
 
 /**
- * Custom-field storage for the Jabali user ULID. Uses a product custom
- * field named "jabali_user_id" when it exists (recommended; see README),
- * creating the value row on demand.
+ * Id of this product's "jabali_user_id" custom field, or null. Only an
+ * admin-only field counts.
  *
  * @param array $params
- * @return string '' when absent
+ * @return int|null
+ */
+function jabali_userIdFieldId(array $params)
+{
+    $id = Capsule::table('tblcustomfields')
+        ->where('type', 'product')
+        ->where('relid', (int)($params['pid'] ?? 0))
+        ->where('adminonly', '<>', '')
+        ->whereRaw("SUBSTRING_INDEX(fieldname, '|', 1) = ?", ['jabali_user_id'])
+        ->value('id');
+    return $id === null ? null : (int)$id;
+}
+
+/**
+ * @param array $params
+ * @return string '' when the service has no id
+ * @throws JabaliApiException when the stored value is not a ULID
  */
 function jabali_readStoredUserId(array $params)
 {
-    if (!empty($params['customfields']) && is_array($params['customfields'])) {
-        foreach ($params['customfields'] as $name => $value) {
-            if (strcasecmp(trim((string)$name), 'jabali_user_id') === 0 && trim((string)$value) !== '') {
-                return trim((string)$value);
-            }
-        }
+    $fieldId = jabali_userIdFieldId($params);
+    if ($fieldId === null) {
+        return '';
     }
-    return '';
+    $value = trim((string)Capsule::table('tblcustomfieldsvalues')
+        ->where('fieldid', $fieldId)
+        ->where('relid', (int)($params['serviceid'] ?? 0))
+        ->value('value'));
+    if ($value !== '' && !preg_match(JABALI_ULID_RE, $value)) {
+        throw new JabaliApiException('The jabali_user_id field does not hold a Jabali user ID (26 characters).', 0, 'invalid');
+    }
+    return $value;
 }
 
 /**
- * Persist the ULID into the "jabali_user_id" custom field if the product
- * defines one. Silent no-op otherwise (resolution falls back to lookup).
+ * Stores the ULID in the service's "jabali_user_id" field.
  *
  * @param array  $params
  * @param string $userId
  * @return void
+ * @throws RuntimeException when the product has no admin-only field
  */
 function jabali_storeUserId(array $params, $userId)
 {
-    try {
-        $fieldId = Capsule::table('tblcustomfields')
-            ->where('type', 'product')
-            ->where('relid', $params['pid'] ?? 0)
-            ->whereRaw("SUBSTRING_INDEX(fieldname, '|', 1) = ?", ['jabali_user_id'])
-            ->value('id');
-        if ($fieldId === null) {
-            return;
-        }
-        $existing = Capsule::table('tblcustomfieldsvalues')
-            ->where('fieldid', $fieldId)
-            ->where('relid', $params['serviceid'])
-            ->exists();
-        if ($existing) {
-            Capsule::table('tblcustomfieldsvalues')
-                ->where('fieldid', $fieldId)
-                ->where('relid', $params['serviceid'])
-                ->update(['value' => $userId]);
-        } else {
-            Capsule::table('tblcustomfieldsvalues')->insert([
-                'fieldid' => $fieldId,
-                'relid' => $params['serviceid'],
-                'value' => $userId,
-            ]);
-        }
-    } catch (Exception $e) {
-        logActivity('jabali: could not persist jabali_user_id custom field: ' . $e->getMessage());
+    $fieldId = jabali_userIdFieldId($params);
+    if ($fieldId === null) {
+        throw new RuntimeException('the product has no admin-only jabali_user_id custom field');
+    }
+    $where = ['fieldid' => $fieldId, 'relid' => (int)$params['serviceid']];
+    if (Capsule::table('tblcustomfieldsvalues')->where($where)->exists()) {
+        Capsule::table('tblcustomfieldsvalues')->where($where)->update(['value' => $userId]);
+    } else {
+        Capsule::table('tblcustomfieldsvalues')->insert($where + ['value' => $userId]);
     }
 }
 
