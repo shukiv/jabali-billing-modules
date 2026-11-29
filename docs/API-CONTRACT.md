@@ -40,7 +40,7 @@ The secret is shown once at mint time.
 | Billing operation | WHMCS | Blesta | WiseCP | FOSSBilling | ClientExec | Endpoint | Scope |
 |---|---|---|---|---|---|---|---|
 | Test connection | `TestConnection` | row validation | `testConnect()` | `testConnection()` | `testConnection()` | `GET /automation/status` | `read:status` |
-| Find account (fallback lookup) | service lookup | service lookup | service lookup | username + email (§4) | none: stored id only (§4) | `GET /automation/users` | `read:users` |
+| Find account | stored id only (§4) | stored id only (§4) | stored id only (§4) | username + email (§4) | stored id only (§4) | `GET /automation/users` | `read:users` |
 | Create account | `CreateAccount` | `addService` | `create()` | `createAccount()` | `create()` | `POST /automation/users` | `write:users` + `write:domains` (the order's domain is sent) |
 | Suspend | `SuspendAccount` | `suspendService` | `suspend()` | `suspendAccount()` | `suspend()` | `POST /automation/users/:id/disable` | `write:users` |
 | Unsuspend | `UnsuspendAccount` | `unsuspendService` | `unsuspend()` | `unsuspendAccount()` | `unsuspend()` | `POST /automation/users/:id/enable` | `write:users` |
@@ -79,16 +79,19 @@ that answer into a `conflict` error, so no module takes an existing account.
 
 Consequences for the modules:
 
-- Persist the returned **user id (26-char ULID)** as the primary account key.
-- Username lookup is the fallback.
-- An email-only lookup is treated as ambiguous unless it matches exactly one
-  account (the shared client enforces this).
+- Persist the returned **user id (26-char ULID)** and act only on it.
+- Never pick an account by a username or email lookup. A service without a
+  stored id stops with a message until an admin enters the account's id.
+- FOSSBilling is the exception (it cannot store an id); see below.
 
 Identity mapping storage:
 
-- WHMCS: `username` on the service + ULID in a module custom field.
-- Blesta: service fields `jabali_user_id`, `jabali_username`, `jabali_domain`.
-- WiseCP: `creation_info` array persisted on the order.
+- WHMCS: ULID in the product's `jabali_user_id` custom field, which must be
+  **Admin Only**; CreateAccount refuses to run without it.
+- Blesta: service field `jabali_user_id`, set at creation or by staff on the
+  service's edit form.
+- WiseCP: `user_id` in the service config (from create) or the admin
+  "Jabali User ID" field.
 - ClientExec: ULID in the package's `Server Acct Properties` field, stored at
   creation or entered by an admin. Nothing else picks the account.
 - FOSSBilling: nothing. A server manager cannot store data on the order, so

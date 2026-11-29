@@ -96,6 +96,19 @@ Terminate → deletes the account (requires `delete:users`).
 Actions the connected panel does not advertise are disabled with a clear
 message; the module keeps working for the actions it can perform.
 
+Every action after Create uses only the panel account id the module stored
+when it created the account (FOSSBilling, which cannot store one, uses the
+username and acts only while the account's email is the client's). A service
+whose account was made another way needs its id (26 characters, from the
+panel) entered by an admin:
+
+- WHMCS: the service's `jabali_user_id` custom field. Each Jabali product
+  needs that field, type text, **Admin Only**; Create refuses to run without
+  it.
+- Blesta: **Jabali User ID** on the service's edit form (staff only).
+- WiseCP: the **Jabali User ID** service field in the admin area.
+- ClientExec: the package's **Server Acct Properties** field.
+
 ## 6. Troubleshooting
 
 | Symptom | Likely cause / fix |
@@ -108,6 +121,7 @@ message; the module keeps working for the actions it can perform.
 | Package dropdown empty | Token lacks `read:packages`; add it or use the package-ID override. |
 | "panel does not support X yet" | Panel is older than that endpoint; upgrade the panel. |
 | SSO link opens to login | Panel version predates the one-click redemption; upgrade the panel. |
+| "has no Jabali user ID" | The service was not created by the module, or (WHMCS) the product lacks the admin-only `jabali_user_id` field. Enter the account's id (§5). |
 
 ## 7. SSO behaviour
 

@@ -53,6 +53,7 @@ $lang['Jabali.service_field.domain'] = 'Domain';
 $lang['Jabali.service_field.username'] = 'Username';
 $lang['Jabali.service_field.password'] = 'Password';
 $lang['Jabali.service_field.email'] = 'Email Address';
+$lang['Jabali.service_field.user_id'] = 'Jabali User ID';
 $lang['Jabali.service_field.text_generate_password'] = 'Generate Password';
 
 // Service info
@@ -84,7 +85,9 @@ $lang['Jabali.!error.change_package.missing'] = 'The new package has no Jabali p
 $lang['Jabali.!error.api.no_user_id'] = 'The panel accepted the request but returned no user ID. Verify the panel version.';
 $lang['Jabali.!error.api.no_login_url'] = 'The panel did not return a login URL.';
 $lang['Jabali.!error.api.client_generic'] = 'We are temporarily unable to reach the control panel. Please try again later or contact support.';
-$lang['Jabali.!error.api.user_not_found'] = 'Cannot map this service to a Jabali user. Set the jabali_user_id service field manually.';
+$lang['Jabali.!error.api.user_not_found'] = 'This service has no Jabali User ID. The module stores it when it creates the account; for an account made another way, a staff member enters its id on the service.';
+$lang['Jabali.!error.jabali_user_id.format'] = 'The Jabali User ID must be the 26-character id from the panel.';
+$lang['Jabali.!error.jabali_user_id.staff'] = 'Only staff can change the Jabali User ID.';
 $lang['Jabali.!error.capability.create'] = 'The connected Jabali Panel does not support account creation via the automation API yet. Upgrade Jabali Panel.';
 $lang['Jabali.!error.capability.delete'] = 'The connected Jabali Panel does not support account termination via the automation API yet. Upgrade Jabali Panel.';
 $lang['Jabali.!error.capability.password'] = 'The connected Jabali Panel does not support password changes via the automation API yet. Upgrade Jabali Panel.';

@@ -20,6 +20,9 @@
  */
 class Jabali extends Module
 {
+    /** Panel user ids are 26-character ULIDs. */
+    const ULID_RE = '/^[0-9A-Za-z]{26}$/';
+
     /**
      * Initializes the module
      */
@@ -335,6 +338,16 @@ class Jabali extends Module
         );
         $fields->setField($password);
 
+        $user_id = $fields->label(Language::_('Jabali.service_field.user_id', true), 'jabali_user_id');
+        $user_id->attach(
+            $fields->fieldText(
+                'jabali_user_id',
+                ($vars->jabali_user_id ?? null),
+                ['id' => 'jabali_user_id']
+            )
+        );
+        $fields->setField($user_id);
+
         return $fields;
     }
 
@@ -549,11 +562,26 @@ class Jabali extends Module
             return;
         }
 
+        // Only staff may link a service to a panel account by its id.
+        $linked_id = trim((string)($service_fields->jabali_user_id ?? ''));
+        $new_user_id = trim((string)($vars['jabali_user_id'] ?? $linked_id));
+        if ($new_user_id !== $linked_id) {
+            if (!$this->isStaff()) {
+                $this->Input->setErrors(['jabali_user_id' => ['staff' => Language::_('Jabali.!error.jabali_user_id.staff', true)]]);
+                return;
+            }
+            if ($new_user_id !== '' && !preg_match(self::ULID_RE, $new_user_id)) {
+                $this->Input->setErrors(['jabali_user_id' => ['format' => Language::_('Jabali.!error.jabali_user_id.format', true)]]);
+                return;
+            }
+            $linked_id = $new_user_id;
+        }
+
         if ($password_changed && isset($vars['use_module']) && $vars['use_module'] == 'true') {
             $client = $this->getApiClient($row);
             try {
                 $this->requireCapability($client, 'users.password', 'Jabali.!error.capability.password');
-                $user_id = $this->resolveUserId($client, $service_fields);
+                $user_id = $this->resolveUserId($client, (object)['jabali_user_id' => $linked_id]);
 
                 $this->log($row->meta->host_name . '|users.password', serialize(['user_id' => $user_id, 'password' => '***']), 'input', true);
                 $resp = $client->setUserPassword($user_id, $new_password);
@@ -589,7 +617,7 @@ class Jabali extends Module
             ],
             [
                 'key' => 'jabali_user_id',
-                'value' => $service_fields->jabali_user_id ?? '',
+                'value' => $linked_id,
                 'encrypted' => 0
             ]
         ];
@@ -927,8 +955,7 @@ class Jabali extends Module
     }
 
     /**
-     * Resolves the Jabali user ULID from stored service fields, falling back
-     * to a username/email lookup on the panel.
+     * Resolves the Jabali user ULID from the stored service field.
      *
      * @param JabaliApiClient $client
      * @param stdClass $service_fields
@@ -937,18 +964,23 @@ class Jabali extends Module
      */
     private function resolveUserId($client, $service_fields)
     {
+        // Only the stored id: never a username or email lookup.
         $stored = trim((string)($service_fields->jabali_user_id ?? ''));
-        if ($stored !== '') {
-            return $stored;
-        }
-        $row = $client->findUser($service_fields->jabali_username ?? '');
-        if ($row === null) {
-            $row = $client->findUser($service_fields->jabali_email ?? '');
-        }
-        if ($row === null || empty($row['id'])) {
+        if (!preg_match(self::ULID_RE, $stored)) {
             throw new JabaliApiException(Language::_('Jabali.!error.api.user_not_found', true), 0, 'not_found');
         }
-        return (string)$row['id'];
+        return $stored;
+    }
+
+    /**
+     * Whether this request comes from a logged-in staff member.
+     *
+     * @return bool
+     */
+    private function isStaff()
+    {
+        Loader::loadComponents($this, ['Session']);
+        return (int)$this->Session->read('blesta_staff_id') > 0;
     }
 
     /**

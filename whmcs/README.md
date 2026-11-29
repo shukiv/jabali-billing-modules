@@ -29,12 +29,20 @@ Automation API (HMAC-signed; no admin password stored in WHMCS).
    package in Module Settings (or paste the package ULID in the override
    field).
 
-### Recommended: `jabali_user_id` custom field
+5. **Required:** add a product **custom field** named `jabali_user_id`
+   (type text, **Admin Only** ticked) to each Jabali product.
 
-Add a product **custom field** named `jabali_user_id` (admin-only,
-text). The module stores the Jabali user ULID there at CreateAccount and
-uses it for all later operations. Without it, the module falls back to
-matching by username/email against the panel's user list.
+### The `jabali_user_id` custom field
+
+The module stores the Jabali user ID there at CreateAccount and uses only
+that ID afterwards. It never picks an account by username or email.
+CreateAccount refuses to run until the product has the field, and a field
+without **Admin Only** does not count.
+
+For an account made another way, enter its ID (26 characters, from the
+panel) in the service's `jabali_user_id` field. Until a service has an ID,
+suspend, terminate, password, package, usage and single sign-on stop with
+a message saying so.
 
 ## Operation support
 

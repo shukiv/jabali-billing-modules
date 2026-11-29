@@ -588,31 +588,36 @@ class Jabali_Module extends ServerModule
     }
 
     /**
-     * Resolve the Jabali user ULID: creation_info first, then panel lookup.
+     * The Jabali user ULID for this service: only the id create() stored in
+     * the service config, or one an admin saved in the "Jabali User ID"
+     * field. Never a username or email lookup, and never the top-level
+     * order options.
      *
      * @return string
-     * @throws Exception when no mapping resolves
+     * @throws Exception when the service has no id
      */
     private function userId()
     {
-        $stored = $this->creationInfo('user_id');
-        if ($stored !== '') {
-            return $stored;
+        $sources = [
+            $this->order['options']['config'] ?? null,
+            $this->options['config'] ?? null,
+            $this->options['creation_info'] ?? null,
+            $this->order['options']['creation_info'] ?? null,
+        ];
+        foreach ($sources as $info) {
+            $id = is_array($info) ? trim((string)($info['user_id'] ?? '')) : '';
+            if ($id === '') {
+                continue;
+            }
+            if (!preg_match('/^[0-9A-Za-z]{26}$/', $id)) {
+                throw new Exception('The Jabali User ID on this service is not a 26-character id.');
+            }
+            return $id;
         }
-
-        $username = $this->creationInfo('username');
-        $row = $username !== '' ? $this->api->findUser($username) : null;
-        if ($row === null) {
-            $email = (string)($this->user['email'] ?? '');
-            $row = $email !== '' ? $this->api->findUser($email) : null;
-        }
-        if ($row === null || empty($row['id'])) {
-            throw new Exception(
-                'Cannot map this service to a Jabali user: no stored user ID and no panel user matches. '
-                . 'Set the "Jabali User ID" service field in the admin area.'
-            );
-        }
-        return (string)$row['id'];
+        throw new Exception(
+            'This service has no Jabali User ID. The module stores it when it creates the account; '
+            . 'for an account made another way, set the "Jabali User ID" service field in the admin area.'
+        );
     }
 
     /** @return array|false */
