@@ -11,6 +11,7 @@ targets=(
   "$root/blesta/apis/lib"
   "$root/wisecp/lib"
   "$root/fossbilling/Jabali"
+  "$root/clientexec/lib"
 )
 
 for dir in "${targets[@]}"; do

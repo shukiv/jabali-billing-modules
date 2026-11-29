@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/shukiv/jabali-billing-modules/actions/workflows/ci.yml/badge.svg)](https://github.com/shukiv/jabali-billing-modules/actions/workflows/ci.yml)
 
-Provisioning modules that let **WHMCS**, **Blesta**, **WiseCP** and **FOSSBilling** manage
+Provisioning modules that let **WHMCS**, **Blesta**, **WiseCP**, **FOSSBilling** and **ClientExec** manage
 hosting accounts on **Jabali Panel** through its HMAC-signed Automation API —
 create, suspend/unsuspend, change password, change package, read usage,
 single sign-on, and terminate.
@@ -18,6 +18,7 @@ client, so signing and error handling stay identical across platforms.
 | Blesta | `components/modules/jabali/`        | Shares the verified client |
 | WiseCP | `coremio/modules/Servers/Jabali/`   | Live-verified end-to-end (12/12 lifecycle ops) |
 | FOSSBilling | `library/Server/Manager/` (`Jabali.php` + `Jabali/`) | Live-tested against the panel with FOSSBilling 0.8.9 and `main` server classes; not yet run inside a FOSSBilling install |
+| ClientExec | `plugins/server/jabali/` | Live-tested against the panel with stand-ins for ClientExec's classes; not yet run inside a ClientExec install |
 
 Each module feature-detects the panel's capabilities and degrades gracefully
 when an action isn't available.
@@ -30,6 +31,7 @@ whmcs/       WHMCS server module (vendors the shared client)
 blesta/      Blesta module   (vendors the shared client)
 wisecp/      WiseCP ServerModule (vendors the shared client)
 fossbilling/ FOSSBilling server manager (vendors the shared client in Jabali/)
+clientexec/  ClientExec server plugin (vendors the shared client)
 docs/        API contract + operator runbook
 tools/       Live smoke harness
 ```
