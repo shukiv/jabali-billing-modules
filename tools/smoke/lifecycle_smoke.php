@@ -11,7 +11,7 @@
  *
  * Token scopes: read:*, write:users, delete:users.
  *
- * Verifies: capabilities, create (201), idempotent exists-retry (200),
+ * Verifies: capabilities, create (201), identical retry is a conflict (409),
  * same-email/new-username second account (201, email is NOT unique recent panel versions),
  * username-collision/different-email conflict (409), username lookup filter +
  * `suspended` row field, password change, package 404 + assign, per-user +
@@ -65,10 +65,14 @@ check('create user (201 created + user_id)', function () use ($c, $email, $passw
     return $userId;
 });
 
-check('identical create retry → 200 exists, same user_id', function () use ($c, $email, $password, $username, &$userId) {
-    $r = $c->createUser($email, $password, $username);
-    if (($r['status'] ?? '') !== 'exists' || ($r['user_id'] ?? '') !== $userId) {
-        throw new Exception(json_encode($r));
+check('identical create retry → 409 conflict, the account is not returned', function () use ($c, $email, $password, $username) {
+    try {
+        $r = $c->post('/api/v1/automation/users', ['email' => $email, 'password' => $password, 'username' => $username]);
+        throw new Exception('expected 409, got ' . json_encode($r));
+    } catch (JabaliApiException $e) {
+        if ($e->getHttpStatus() !== 409) {
+            throw new Exception('got ' . $e->getHttpStatus() . ': ' . $e->getMessage());
+        }
     }
     return null;
 });

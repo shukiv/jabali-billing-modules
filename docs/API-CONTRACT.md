@@ -1,6 +1,6 @@
 # Jabali Panel — Automation API contract
 
-What the WHMCS / Blesta / WiseCP modules in this repository call on a Jabali
+What the WHMCS / Blesta / WiseCP / FOSSBilling modules in this repository call on a Jabali
 Panel host, and how the wire protocol works. This is the single source of
 truth for the shared client (`shared/src/JabaliApiClient.php`).
 
@@ -37,19 +37,19 @@ The secret is shown once at mint time.
 
 ## 2. Operation matrix
 
-| Billing operation | WHMCS | Blesta | WiseCP | Endpoint | Scope |
-|---|---|---|---|---|---|
-| Test connection | `TestConnection` | row validation | `testConnect()` | `GET /automation/status` | `read:status` |
-| Find account (fallback lookup) | service lookup | service lookup | service lookup | `GET /automation/users` | `read:users` |
-| Create account | `CreateAccount` | `addService` | `create()` | `POST /automation/users` | `write:users` + `write:domains` (the order's domain is sent) |
-| Suspend | `SuspendAccount` | `suspendService` | `suspend()` | `POST /automation/users/:id/disable` | `write:users` |
-| Unsuspend | `UnsuspendAccount` | `unsuspendService` | `unsuspend()` | `POST /automation/users/:id/enable` | `write:users` |
-| Terminate | `TerminateAccount` | `cancelService` | `terminate()` | `DELETE /automation/users/:id` | `delete:users` |
-| Change password | `ChangePassword` | client action | `change_password()` | `POST /automation/users/:id/password` | `write:users` |
-| Change package | `ChangePackage` | `changeServicePackage` | `apply_updowngrade()` | `PUT /automation/users/:id/package` | `write:users` |
-| Panel SSO | `ServiceSingleSignOn` | client tab action | `use_clientArea_SingleSignOn()` | `POST /automation/users/:id/login-token` | `write:users` |
-| Usage (disk/bw) | `UsageUpdate` | usage display | `getDisk()` / `getBandwidth()` | `GET /automation/users/:id/usage` | `read:users` |
-| Package list | `ConfigOptions` | `getPackageFields` | `getPlans()` | `GET /automation/packages` | `read:packages` |
+| Billing operation | WHMCS | Blesta | WiseCP | FOSSBilling | Endpoint | Scope |
+|---|---|---|---|---|---|---|
+| Test connection | `TestConnection` | row validation | `testConnect()` | `testConnection()` | `GET /automation/status` | `read:status` |
+| Find account (fallback lookup) | service lookup | service lookup | service lookup | username + email (§4) | `GET /automation/users` | `read:users` |
+| Create account | `CreateAccount` | `addService` | `create()` | `createAccount()` | `POST /automation/users` | `write:users` + `write:domains` (the order's domain is sent) |
+| Suspend | `SuspendAccount` | `suspendService` | `suspend()` | `suspendAccount()` | `POST /automation/users/:id/disable` | `write:users` |
+| Unsuspend | `UnsuspendAccount` | `unsuspendService` | `unsuspend()` | `unsuspendAccount()` | `POST /automation/users/:id/enable` | `write:users` |
+| Terminate | `TerminateAccount` | `cancelService` | `terminate()` | `cancelAccount()` | `DELETE /automation/users/:id` | `delete:users` |
+| Change password | `ChangePassword` | client action | `change_password()` | `changeAccountPassword()` | `POST /automation/users/:id/password` | `write:users` |
+| Change package | `ChangePackage` | `changeServicePackage` | `apply_updowngrade()` | `changeAccountPackage()` | `PUT /automation/users/:id/package` | `write:users` |
+| Panel SSO | `ServiceSingleSignOn` | client tab action | `use_clientArea_SingleSignOn()` | `getLoginUrl($account)` | `POST /automation/users/:id/login-token` | `write:users` |
+| Usage (disk/bw) | `UsageUpdate` | usage display | `getDisk()` / `getBandwidth()` | — | `GET /automation/users/:id/usage` | `read:users` |
+| Package list | `ConfigOptions` | `getPackageFields` | `getPlans()` | plan name → package (`resolvePackageId`) | `GET /automation/packages` | `read:packages` |
 
 ## 3. Envelopes & error taxonomy
 
@@ -70,9 +70,12 @@ rolls over.
 
 The panel's unique identity is the **username**. Email is deliberately **not**
 unique — one billing client may own several hosting accounts on one email.
-Same email + new username creates a second account; only a username collision
-returns `409 conflict`. Create is idempotent keyed on the (supplied or
-email-derived) username when the email also matches.
+Same email + new username creates a second account. Create only ever makes a
+new account: a taken username (supplied or email-derived), or a domain that
+already exists, is `409 conflict` even when the email matches. Panels before
+the December 2026 release answered `200 status:"exists"` with the existing
+account when the username and email both matched; the shared client turns
+that answer into a `conflict` error, so no module takes an existing account.
 
 Consequences for the modules:
 
@@ -86,6 +89,11 @@ Identity mapping storage:
 - WHMCS: `username` on the service + ULID in a module custom field.
 - Blesta: service fields `jabali_user_id`, `jabali_username`, `jabali_domain`.
 - WiseCP: `creation_info` array persisted on the order.
+- FOSSBilling: nothing. A server manager cannot store data on the order, so
+  the account is found by username (`GET /users?username=`), and the module
+  acts on it only while the account's email equals the client's email. A
+  username freed on the panel and taken by another customer is never touched
+  through an old order.
 
 ## 5. Feature detection & graceful degradation
 

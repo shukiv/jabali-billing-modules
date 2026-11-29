@@ -10,6 +10,7 @@ targets=(
   "$root/whmcs/lib"
   "$root/blesta/apis/lib"
   "$root/wisecp/lib"
+  "$root/fossbilling/Jabali"
 )
 
 for dir in "${targets[@]}"; do

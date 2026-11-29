@@ -50,9 +50,10 @@ Copy the module folder into your billing system's module directory:
 | WHMCS  | `modules/servers/jabali/` |
 | Blesta | `components/modules/jabali/` |
 | WiseCP | `coremio/modules/Servers/Jabali/` |
+| FOSSBilling | `library/Server/Manager/` (`Jabali.php` and the `Jabali/` folder) |
 
 Set files owner-readable by the web user; keep the directory layout intact
-(the module loads its bundled client from `lib/`).
+(the module loads its bundled client from `lib/`, or from `Jabali/` for FOSSBilling).
 
 ## 3. Add the server / connection
 
@@ -77,6 +78,8 @@ Packages admin):
 - WHMCS: set it in the product's module settings (config option).
 - Blesta: set it on the package's module fields.
 - WiseCP: set the `package_id` config option on the product.
+- FOSSBilling: name the hosting plan like the package, or give the plan the
+  custom value `jabali_package` (package name or id).
 
 The package id is applied at account creation and on upgrade/downgrade.
 
