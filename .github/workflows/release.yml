@@ -8,6 +8,8 @@ on:
       - 'whmcs/v*'
       - 'blesta/v*'
       - 'wisecp/v*'
+      - 'fossbilling/v*'
+      - 'clientexec/v*'
 
 permissions:
   contents: write
@@ -34,6 +36,10 @@ jobs:
             whmcs)  LIB="whmcs/lib";       INSTALL_DIR="jabali" ;;   # modules/servers/jabali/
             blesta) LIB="blesta/apis/lib"; INSTALL_DIR="jabali" ;;   # components/modules/jabali/
             wisecp) LIB="wisecp/lib";      INSTALL_DIR="Jabali" ;;   # coremio/modules/Servers/Jabali/
+            # Jabali.php + Jabali/ go into library/Server/Manager/; the zip
+            # holds Manager/ and unzips into library/Server/.
+            fossbilling) LIB="fossbilling/Jabali"; INSTALL_DIR="Manager" ;;
+            clientexec) LIB="clientexec/lib"; INSTALL_DIR="jabali" ;;  # plugins/server/jabali/
             *) echo "::error::unexpected module '$MODULE'"; exit 1 ;;
           esac
           if ! printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+'; then

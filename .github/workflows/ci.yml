@@ -15,14 +15,15 @@ jobs:
         run: php -v && composer --version
 
       - name: Lint all PHP sources
-        run: find shared whmcs blesta wisecp tools -name '*.php' -print0 | xargs -0 -n1 -P4 php -l
+        run: find shared whmcs blesta wisecp fossbilling clientexec tools -name '*.php' -print0 | xargs -0 -n1 -P4 php -l
 
       - name: Vendored clients match shared/src (drift check)
         run: |
           bash shared/sync.sh
-          if ! git diff --quiet -- whmcs blesta wisecp; then
+          if ! git diff --quiet -- whmcs blesta wisecp fossbilling clientexec || [ -n "$(git status --porcelain -- whmcs blesta wisecp fossbilling clientexec)" ]; then
             echo "::error::A vendored lib/ client drifted from shared/src. Run shared/sync.sh and commit."
-            git --no-pager diff -- whmcs blesta wisecp
+            git --no-pager diff -- whmcs blesta wisecp fossbilling clientexec
+            git status --porcelain -- whmcs blesta wisecp fossbilling clientexec
             exit 1
           fi
           echo "All vendored clients match shared/src."
